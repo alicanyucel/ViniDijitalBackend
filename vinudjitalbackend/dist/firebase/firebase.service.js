@@ -58,7 +58,7 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
     init() {
         if (admin.apps.length > 0)
             return;
-        const path = this.config.get('FIREBASE_SERVICE_ACCOUNT_PATH');
+        let path = this.config.get('FIREBASE_SERVICE_ACCOUNT_PATH');
         const json = this.config.get('FIREBASE_SERVICE_ACCOUNT_JSON');
         let credential;
         try {
@@ -66,10 +66,25 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
                 const obj = JSON.parse(json);
                 credential = admin.credential.cert(obj);
             }
-            else if (path && fs.existsSync(path)) {
-                const content = fs.readFileSync(path, 'utf8');
-                const obj = JSON.parse(content);
-                credential = admin.credential.cert(obj);
+            else {
+                const candidates = [
+                    path,
+                    'serviceAccountKey.json',
+                    './serviceAccountKey.json',
+                    `${process.cwd()}/serviceAccountKey.json`,
+                ].filter(Boolean);
+                for (const p of candidates) {
+                    try {
+                        if (p && fs.existsSync(p)) {
+                            const content = fs.readFileSync(p, 'utf8');
+                            const obj = JSON.parse(content);
+                            credential = admin.credential.cert(obj);
+                            path = p;
+                            break;
+                        }
+                    }
+                    catch { }
+                }
             }
         }
         catch (e) {
@@ -78,7 +93,12 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
         admin.initializeApp({
             credential: credential ?? admin.credential.applicationDefault(),
         });
-        this.logger.log('Firebase Admin başlatıldı');
+        if (credential) {
+            this.logger.log(`Firebase Admin başlatıldı (service account ile${path ? ' - ' + path : ''})`);
+        }
+        else {
+            this.logger.warn('Firebase Admin applicationDefault ile başlatıldı. GOOGLE_APPLICATION_CREDENTIALS veya .env ayarlayın.');
+        }
     }
     async subscribeToTopic(token, topic) {
         try {
@@ -101,6 +121,20 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
         }
         catch (e) {
             this.logger.error('Bildirim gönderimi sırasında hata oluştu', e);
+            throw e;
+        }
+    }
+    async sendToToken(token, title, body, data) {
+        try {
+            await admin.messaging().send({
+                token,
+                notification: { title, body },
+                data,
+            });
+            this.logger.log(`Tek cihaza bildirim gönderildi: ${title}`);
+        }
+        catch (e) {
+            this.logger.error('Tek cihaza bildirim gönderiminde hata oluştu', e);
             throw e;
         }
     }

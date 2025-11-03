@@ -4,4 +4,5 @@ export declare class NotificationService {
     constructor(firebase: FirebaseService);
     subscribe(token: string, topic: string): Promise<void>;
     send(topic: string, title: string, body: string, data?: Record<string, string>): Promise<void>;
+    sendToToken(token: string, title: string, body: string, data?: Record<string, string>): Promise<void>;
 }

@@ -23,6 +23,9 @@ let NotificationService = class NotificationService {
     send(topic, title, body, data) {
         return this.firebase.sendToTopic(topic, title, body, data);
     }
+    sendToToken(token, title, body, data) {
+        return this.firebase.sendToToken(token, title, body, data);
+    }
 };
 exports.NotificationService = NotificationService;
 exports.NotificationService = NotificationService = __decorate([
